@@ -1,0 +1,410 @@
+@part Concevoir | Décrire une pièce sans ambiguïté.
+# chemin | De l'idée à la pièce | Le chemin complet
+lead: Une pièce imprimée passe par six étapes. La plus lente n'est pas l'impression : c'est la deuxième version, celle qu'on refait parce qu'on n'a pas mesuré.
+but: Connaître les étapes, et commencer par le cahier des charges.
+prep: Rien. Un pied à coulisse à 15 € sera ton meilleur achat.
+@sim hero
+Bouge l'épaisseur et le congé. Tu ne dessines pas : tu changes des **paramètres**, et la pièce suit. Regarde surtout la contrainte. Doubler l'épaisseur la divise environ par quatre.
+@flow Besoin::ce que la pièce doit faire | Esquisse::à la main, avec les cotes | Modèle::CAO paramétrique | Maillage::fichier STL ou 3MF | Tranches::G-code | Pièce::mesurer, corriger
+## Avant de dessiner, écrire
+- **Fonctions** : ce qu'elle tient, guide, protège.
+- **Interfaces** : les pièces qu'elle touche. Ce sont les seules cotes vraiment imposées.
+- **Efforts** : combien, où, dans quel sens.
+- **Milieu** : chaleur, soleil, eau, graisse.
+- **Montage** : par où passe le tournevis ?
+> Mesure chaque composant **réel**. Deux servomoteurs vendus sous le même nom diffèrent parfois d'un demi-millimètre. C'est la différence entre « ça rentre » et « ça ne rentre pas ».
+## Quel logiciel ?
+@table Logiciel | Pour | Accès
+FreeCAD | Paramétrique, complet | Libre
+Onshape | Dans le navigateur, à plusieurs | Gratuit si tes projets sont publics
+Fusion | CAO et usinage | Version personnelle limitée
+SolidWorks, CATIA | L'industrie | Payant ; licence étudiante
+CadQuery, OpenSCAD | Décrire la pièce en code | Libre
+@end
+Cette formation utilise **CadQuery**, parce qu'un programme se lit, se corrige et se partage. Les gestes sont les mêmes partout : esquisser, extruder, percer, arrondir.
+? Un support de caméra. Cite deux interfaces et un effort. | Le trou fileté de la caméra, les vis du châssis ; le poids de la caméra multiplié par les secousses du robot.
+? Pourquoi imprimer d'abord un petit morceau ? | Pour vérifier un trou ou un emboîtement en dix minutes, au lieu de quatre heures.
+# esquisse | L'esquisse | Contraintes et degrés de liberté
+lead: Une bonne esquisse ne bouge plus quand tu tires dessus. Une mauvaise a l'air juste, jusqu'au jour où tu changes une cote.
+but: Contraindre complètement une esquisse.
+prep: De l'idée à la pièce.
+Chaque élément peut bouger d'un certain nombre de façons, ses **degrés de liberté**. Chaque contrainte en retire.
+@table Élément | Degrés de liberté | Contrainte | Retire
+Point | 2 | Horizontal, vertical | 1
+Segment | 4 | Points confondus | 2
+Cercle | 3 | Tangent, parallèle, égal | 1
+Arc | 5 | Une cote | 1
+@end
+## Exemple : un rectangle
+Quatre segments : 16. Quatre coins confondus : −8. Deux horizontales, deux verticales : −4. Il reste **4** : deux pour la position, deux pour la taille. On fixe un coin sur l'origine et on donne deux cotes : 0. L'esquisse est **totalement contrainte**.
+## Les bonnes habitudes
+- Contraintes géométriques d'abord, cotes ensuite.
+- Utilise la **symétrie** par rapport à l'origine : la pièce reste centrée quand elle grandit.
+- Coter ce qui compte : l'entraxe de deux trous, pas la distance de chacun au bord.
+- Plusieurs esquisses simples valent mieux qu'une compliquée.
+- Laisse les congés pour la fin, sur le volume.
+> « Surcontraint » : tu as dit deux fois la même chose, ou deux choses contraires. Retire une contrainte au lieu d'en ajouter une.
+? Un cercle centré sur l'origine, diamètre donné. Reste-t-il des degrés ? | Non : 3 − 2 − 1 = 0.
+? Deux trous symétriques, entraxe 40. Que devient le dessin si l'entraxe passe à 50 ? | Chaque trou s'écarte de 5 mm, et la pièce reste centrée.
+# volumes | Les volumes | Extruder, tourner, percer, arrondir
+lead: Presque toutes les pièces mécaniques se construisent avec cinq gestes. L'ordre compte autant que les gestes.
+but: Modéliser une première pièce, l'exporter, connaître son poids.
+prep: L'esquisse.
+@table Opération | Geste | Pour
+Extrusion | Tirer une esquisse | Plaques, équerres
+Révolution | La faire tourner | Axes, poulies
+Balayage | La faire suivre un chemin | Tuyaux, joints
+Lissage | Passer d'un profil à un autre | Poignées, entonnoirs
+Coque | Creuser, garder une paroi | Boîtiers
+@end
+On les combine : ajouter, retirer, garder l'intersection.
+@code 01_equerre.py
+@img equerre.png | Les quatre étapes de l'équerre, dessinées par le programme.
+## Désigner une face
+`faces(">Z")` : la face la plus haute. `edges("|Z")` : les arêtes verticales. On désigne par une **propriété**, pas par un numéro. Dans un logiciel à la souris, le numéro change dès qu'on modifie une étape du début, et tout casse. C'est la première cause de modèles inutilisables.
+## STEP ou STL ?
+@table Format | Contient | Pour
+STEP | Les vraies surfaces : cylindres, plans | Échanger, modifier, usiner
+STL | Des triangles, sans unité | Imprimer
+3MF | Triangles, unités, couleurs, réglages | Imprimer, en mieux
+@end
+? Pourquoi garder le fichier STEP ou le modèle d'origine ? | Un STL est un aller simple. Retrouver un cylindre dans un tas de triangles est long et imprécis.
+? L'équerre pèse 24,7 g pleine. En aluminium (2,7 g/cm³) ? | $19{,}89 \times 2{,}7 = 53{,}7$ g.
+# parametres | Penser en paramètres | Une règle vaut mieux qu'une cote
+lead: Le même programme dessine un boîtier pour une Arduino, un ESP32 et un Raspberry Pi. On ne lui donne que la carte.
+but: Écrire un modèle qui s'adapte.
+prep: Les volumes.
+Il y a trois sortes de dimensions.
+- **Les entrées** : ce que le monde impose. La carte, la vis.
+- **Les choix** : ce que tu décides. La paroi, le jeu.
+- **Les conséquences** : tout le reste, **calculé**.
+= L_{ext} = L_{carte} + 2\,\text{jeu} + 2\,\text{paroi}
+@code 02_parametres.py
+@img boitiers.png | Trois boîtiers, un seul programme.
+Il manque volontairement les ouvertures pour les prises : leur position dépend de ta carte exacte. C'est le premier exercice.
+> Essaie toujours ton modèle avec des valeurs **extrêmes** : une carte deux fois plus petite, une paroi de 4 mm. S'il résiste, il est bien construit.
+? Une paroi passe de 2 à 3 mm. La place intérieure change-t-elle ? | Non : c'est l'extérieur qui grossit. La carte rentre toujours. C'est le bon choix d'entrée.
+? Pourquoi un nombre entier de cordons pour l'épaisseur d'une paroi ? | À 0,45 mm par cordon, 1,8 mm fait quatre cordons sans vide. 2,0 mm laisse un reste que le trancheur bouche mal.
+# assemblages | Les assemblages | Mobilités, collisions, vis
+lead: Chaque pièce est parfaite. Ensemble, elles se gênent, et la dernière vis est inaccessible. L'assemblage se dessine avant d'imprimer.
+but: Choisir une liaison et une fixation, vérifier les collisions.
+prep: Les volumes.
+Une pièce libre a 6 mobilités : trois translations, trois rotations. Une liaison en retire.
+@table Liaison | Mobilités restantes | Exemple imprimé
+Encastrement | 0 | Vis et pions
+Pivot | 1 rotation | Axe et deux colliers
+Glissière | 1 translation | Queue d'aronde
+Pivot glissant | 2 | Tige dans un trou
+Rotule | 3 rotations | Bille dans une coupelle
+@end
+## Fixer
+@table Moyen | Bon pour | Attention
+Vis et écrou noyé | Efforts, démontage | Prévoir le logement de l'écrou
+Insert laiton posé à chaud | Montages répétés | Trou au diamètre du fabricant
+Vis autotaraudeuse | Peu de démontages | Avant-trou d'environ 0,85 fois le diamètre
+Clip | Couvercles | Se casse si la languette est courte
+Colle | Définitif | Bien nettoyer
+@end
+Un clip se plie. Sa déformation vaut environ :
+= \varepsilon = \frac{3\,e\,\delta}{2\,L^2}
+$e$ épaisseur, $\delta$ flèche, $L$ longueur. Reste sous 1 % en PLA, 2 % en ABS ou PETG, si le clip sert souvent. **Allonger la languette est bien plus efficace que l'amincir.**
+> Vérifie les collisions **dans tout le mouvement**, pas seulement dans la position de départ. Le projet 1 le fait par le calcul.
+? Clip de 1,5 mm d'épaisseur, 12 mm de long, flèche 1 mm. Déformation ? | $3 \times 1{,}5 \times 1/(2 \times 144) = 1{,}6$ %. Trop pour du PLA. À 18 mm de long : 0,7 %.
+? Une porte tenue par deux charnières rigides coince. Pourquoi ? | Deux pivots mal alignés se contrarient. L'un des deux doit laisser un peu de jeu dans l'axe.
+# tolerances | Les tolérances | Aucune pièce n'a la bonne taille
+lead: Tu dessines un trou de 8 mm et un axe de 8 mm. Ils ne rentrent pas l'un dans l'autre. Rien d'anormal : une cote exacte n'existe pas.
+but: Calculer un jeu au pire et en statistique, choisir un ajustement.
+prep: Les assemblages.
+@sim jeu
+Deux façons de prévoir. **Au pire** : toutes les erreurs s'ajoutent. **Statistique** : elles se compensent souvent.
+= t_{pire} = \sum t_i \qquad\qquad t_{stat} = \sqrt{\sum t_i^2}
+@code 03_tolerances.py
+Le calcul statistique suppose des cotes **centrées** sur leur valeur. Une imprimante mal réglée se trompe toujours du même côté : les erreurs ne se compensent plus, et les pièces ratées apparaissent.
+## Les ajustements
+La norme ISO nomme l'alésage par une majuscule, l'arbre par une minuscule. **H7/g6** : ça glisse. **H7/p6** : ça se monte à la presse. Ces écarts sont de quelques microns, réservés à l'usinage.
+## En impression à fil
+@table Jeu au diamètre | Résultat, à vérifier sur ta machine
+0 à 0,1 mm | Serré, au maillet
+0,2 mm | Emboîtement à la main
+0,3 à 0,4 mm | Glisse ou tourne
+0,5 mm et plus | Libre ; pièces imprimées déjà assemblées
+@end
+> Les petits trous sortent **trop petits**, souvent de 0,1 à 0,3 mm. Imprime une fois une plaquette de trous de 3,0 à 3,6 mm. Tu connaîtras ta machine pour des mois. Pour un vrai ajustement : perce ou alèse après.
+? Trois pièces à ±0,1 ; ±0,2 ; ±0,2. Tolérance au pire et statistique ? | 0,5 mm ; $\sqrt{0{,}01+0{,}04+0{,}04} = 0{,}3$ mm.
+? Pourquoi ne pas tout demander à ±0,01 ? | Le prix grimpe très vite, et la plupart des surfaces ne touchent rien. On serre seulement les cotes qui fonctionnent.
+# plan | Le plan | Parler à quelqu'un d'autre
+lead: Le modèle 3D dit la forme. Le plan dit ce qui est important, et à combien près.
+but: Lire et préparer un dessin de définition.
+prep: Les tolérances.
+## Les vues
+En Europe, la vue de **dessus** se place **sous** la vue de face, et la vue de **gauche** à sa **droite**. On fait comme si l'on faisait rouler la pièce. Le symbole au tronc de cône précise la convention, car l'Amérique fait l'inverse.
+@table Trait | Signifie
+Continu fort | Arête visible
+Interrompu fin | Arête cachée
+Mixte fin | Axe, symétrie
+Continu fin | Cotes, hachures
+@end
+Une **coupe** montre l'intérieur : la matière tranchée est hachurée. On ne coupe jamais une vis ou un arbre plein dans la longueur.
+## Coter
+- Chaque cote **une seule fois**.
+- Partir de la surface qui sert d'appui, la **référence**.
+- Coter la fonction : l'entraxe des trous, pas leur bord.
+- Donner une tolérance générale, puis serrer les deux ou trois cotes utiles.
+- Dans le cartouche : matière, échelle, unité, date, version.
+## Au-delà des dimensions
+Une cote ne dit pas si une surface est plane, ni si un trou est droit. Les **tolérances géométriques** le disent : planéité, perpendicularité, position, battement.
+> Pour une pièce imprimée, ajoute l'orientation d'impression, le nombre de parois et le matériau. **Sans l'orientation, on n'imprime pas la même pièce.**
+? Vue de face, vue de dessus : quelle dimension ont-elles en commun ? | La largeur. Elles sont alignées verticalement.
+? Une chaîne de cinq cotes de 10 ± 0,1 bout à bout. Incertitude sur la longueur totale ? | ±0,5 au pire. En cotant tout depuis la même référence, chaque position reste à ±0,1.
+@part Imprimer | De la surface à la couche.
+# procedes | Les procédés | Fil, résine, poudre
+lead: Dessiner avec un pistolet à colle, durcir un liquide à la lumière, ou souder du sable grain par grain. Trois idées, trois sortes de pièces.
+but: Choisir le procédé d'après la pièce.
+prep: De l'idée à la pièce.
+@table Procédé | Principe | Couche | Atouts | Limites
+FDM, fil fondu | Déposer un cordon | 0,1 à 0,3 mm | Pas cher, solide, grand | Couches visibles, supports
+SLA, résine | Durcir à la lumière | 0,025 à 0,1 mm | Détails, surface lisse | Lavage, fragile, toxique avant durcissement
+SLS, poudre | Souder au laser | Environ 0,1 mm | **Aucun support**, pièces mobiles | Machine chère, surface sableuse
+SLM, métal | Fondre une poudre | 0,03 à 0,06 mm | Métal, formes impossibles à usiner | Très cher, supports à couper
+@end
+## Imprimer ou usiner ?
+@table Question | Imprimer | Usiner
+Une seule pièce compliquée | Oui | Cher
+Précision de 0,02 mm | Non | Oui
+Mille pièces | Souvent non | Injection plastique
+Formes intérieures | Oui | Difficile
+@end
+> **Résine** : gants, lunettes, pièce aérée. Non durcie, elle irrite et peut rendre allergique pour toujours. Elle ne va jamais dans l'évier. **Fil** : aère aussi, surtout pour l'ABS.
+? Un engrenage de 8 mm pour une montre. Quel procédé ? | Résine : la buse de 0,4 mm d'une machine à fil est trop grosse pour ces dents.
+? Une charnière déjà assemblée, sans supports ? | SLS idéalement. En fil, possible avec 0,4 à 0,5 mm de jeu et une bonne orientation.
+# materiaux | Les matériaux | PLA, PETG et les autres
+lead: Un support en PLA laissé dans une voiture en été. Le soir, il a la forme d'une crêpe.
+but: Choisir un plastique d'après la chaleur, les chocs et l'effort.
+prep: Les procédés.
+@table Matière | Ramollit vers | Atouts | Défauts
+PLA | 60 °C | Facile, rigide, précis | Chaleur, cassant, se déforme sous charge longue
+PETG | 80 °C | Solide, tient l'eau | Fait des fils, colle au plateau
+ABS, ASA | 105 °C | Chaleur, chocs ; ASA tient au soleil | Se décolle, odeur, enceinte fermée
+Nylon | 60 à 90 °C, reste utile au-delà | Très résistant, glisse bien | Boit l'eau de l'air
+TPU | Souple | Pneus, joints, bouts de doigts | Lent à imprimer
+Chargé carbone | Selon la base | Plus raide, plus stable | Use les buses en laiton
+@end
+Ces valeurs varient d'une marque à l'autre : la fiche du fabricant fait foi.
+## Trois mots à ne pas confondre
+- **Raide** : se déforme peu. Module d'Young $E$.
+- **Résistant** : casse tard. Contrainte à la rupture.
+- **Tenace** : encaisse les chocs. Le PLA est raide et résistant, mais peu tenace.
+> Un fil humide crépite, fait des bulles et des fils. Sèche-le quelques heures à la température conseillée, et range-le avec un sachet absorbant.
+? Support de moteur qui chauffe à 70 °C ? | Pas de PLA. PETG juste, ASA ou nylon mieux.
+? Une pièce PLA vissée se desserre après un mois. Pourquoi ? | Le **fluage** : sous une charge constante, le plastique s'écoule lentement. Une rondelle large ou un insert répartit l'effort.
+# maillage | Le maillage | Des triangles, et leurs défauts
+lead: Ton cylindre parfait devient un polygone. Le tout est de choisir combien de côtés, et de vérifier que la peau est fermée.
+but: Exporter avec la bonne précision et détecter un maillage cassé.
+prep: Les volumes.
+Un arc remplacé par une corde perd au plus :
+= e = R\left(1 - \cos\frac{\pi}{n}\right)
+@code 04_maillage.py
+Une erreur de 0,02 mm suffit : l'imprimante ne fait pas mieux. Au-delà, le fichier grossit pour rien.
+## Une peau étanche
+Chaque arête doit être partagée par **exactement deux** triangles, parcourue dans les deux sens. Le programme ne fait que compter. Un triangle ôté : trois bords ouverts. Un triangle retourné : trois arêtes parcourues deux fois dans le même sens.
+Et le volume ? Chaque triangle forme un tétraèdre avec l'origine. On additionne leurs volumes **avec leur signe** : ceux de derrière se retranchent d'eux-mêmes.
+= V = \frac{1}{6}\sum a \cdot (b \times c)
+? Cylindre de rayon 25 mm, 36 côtés. Erreur ? | $25\,(1 - \cos 5°) = 0{,}095$ mm : visible au toucher.
+? Ton STL s'ouvre en tout petit, 25 fois trop petit. Pourquoi ? | Le STL n'a pas d'unité. Des pouces ont été lus comme des millimètres (25,4).
+# orientation | L'orientation | La décision la plus importante
+lead: Même pièce, même plastique, même machine. Posée autrement, elle demande 85 cm³ de supports, ou zéro.
+but: Choisir la pose d'une pièce.
+prep: Le maillage.
+Une couche a besoin d'une autre sous elle. Au-delà d'environ **45°** par rapport à la verticale, le cordon pend dans le vide.
+@sim surplomb
+@code 05_orientation.py
+Lis la dernière ligne avec méfiance. Penchée à 45°, l'équerre n'a besoin d'aucun support, mais son contact vaut **zéro** : elle tient sur une arête et tomberait. Un seul critère ne suffit jamais.
+## Quatre critères, dans l'ordre
+- **La solidité** : les efforts dans le plan des couches, jamais en travers.
+- L'adhérence : une grande face sur le plateau.
+- Les supports : le moins possible, et pas sur une face utile.
+- La hauteur : elle fait la durée.
+Pour l'équerre, « à plat » gagne sur trois critères. Mais si elle porte une charge au bout du mur, les couches s'ouvrent dans l'angle. **« Sur la tranche »** devient alors le bon choix : les couches suivent le L. Le prix : un peu de support dans les lamages.
+## Éviter les supports en dessinant
+- Remplacer un congé vers le bas par un **chanfrein** à 45°.
+- Couper la pièce en deux et l'assembler.
+- Un trou horizontal en forme de goutte d'eau.
+- Un pont droit tendu entre deux appuis passe sans support, sur quelques centimètres.
+? Couche de 0,2 mm, pente à 60° de la verticale. De combien dépasse chaque couche ? | $0{,}2 \times \tan 60° = 0{,}35$ mm, sur un cordon de 0,45 : presque tout est dans le vide.
+? Un crochet mural. Quelle pose ? | Couché sur le côté : les couches suivent sa courbe et ne s'ouvrent pas.
+# tranchage | Le tranchage et les réglages | Ce que la machine reçoit
+lead: L'imprimante ne connaît pas ta pièce. Elle reçoit cent mille lignes qui disent « va là, en poussant tant de plastique ».
+but: Lire du G-code et calculer un débit.
+prep: L'orientation.
+@snippet Trois lignes de G-code
+G1 Z0.20 F600                          ; monter à la première couche
+G0 X70.2 Y80.2 F9000                   ; se déplacer sans rien déposer
+G1 X129.8 Y80.2 E2.0146 F3000          ; déposer un cordon, E = fil poussé (mm)
+@end
+Le plastique ne disparaît pas : le volume de fil qui entre égale celui du cordon qui sort.
+= E = \frac{A_{cordon}\,L}{\pi d^2/4} \qquad A_{cordon} = \ell h - h^2\left(1 - \frac{\pi}{4}\right) \qquad Q = A_{cordon}\,v
+@code 07_reglages.py
+**La vitesse affichée ment.** Sur des lignes de 20 mm, passer de 100 à 200 mm/s fait gagner 6 % : la tête passe son temps à accélérer. Et au-delà de 10 mm³/s, une tête ordinaire ne fond plus assez.
+## Les réglages, par ordre d'importance
+@table Réglage | Départ, PLA et buse de 0,4 | Joue sur
+Première couche | Lente, 20 mm/s, bien écrasée | Tout le reste
+Température | 200 à 215 °C ; plateau 55 à 60 °C | Collage entre couches
+Hauteur de couche | 0,2 mm ; au plus 75 % de la buse | Durée, surface
+Parois | 3 | Solidité
+Remplissage | 15 % | Peu de choses
+Refroidissement | Fort dès la 3e couche | Surplombs, détails
+@end
+? Cordon de 0,45 × 0,2 à 120 mm/s. Débit ? | $0{,}0814 \times 120 = 9{,}8$ mm³/s : à la limite.
+? L'extrudeur pousse 94,5 mm au lieu de 100. Effet sur la pièce ? | 5,5 % de matière en moins : parois minces, couches mal soudées.
+# resistance | La résistance | Des parois, pas du remplissage
+lead: « Mets 80 % de remplissage, ce sera solide. » C'est le conseil le plus répété, et l'un des moins bons.
+but: Rendre une pièce solide au bon endroit.
+prep: L'orientation ; le tranchage.
+En flexion, la matière travaille loin du centre. Le cœur ne fait presque rien. C'est pourquoi une poutre a la forme d'un I.
+= I = \frac{b\,h^3}{12} \qquad \sigma = \frac{M\,h}{2\,I} \qquad \text{flèche} = \frac{F\,L^3}{3\,E\,I}
+@sim barre
+@code 06_resistance.py
+Compare deux lignes. 2 parois et 50 % : 15,5 g, flèche 2,96 mm. 4 parois et 15 % : **13,7 g, flèche 2,51 mm**. Moins de plastique, plus de raideur. Les nombres viennent d'une loi approchée, pas d'un banc d'essai, mais la tendance est solide.
+## Les vraies solutions
+- **Plus haut** : doubler $h$ rend huit fois plus raide.
+- Des nervures plutôt que de l'épaisseur.
+- Un **congé** dans chaque angle chargé : de 0,5 à 5 mm, la contrainte locale est divisée par deux.
+- Les couches dans le sens de l'effort : debout, la barre est deux fois plus faible.
+- Des parois en plus autour des trous de vis.
+> Un plastique qui tient une minute ne tient pas un an. Pour une charge permanente, vise le quart de la résistance annoncée, et **fais un essai**.
+? Une barre fléchit trop. Doubler la largeur ou la hauteur ? | La hauteur : 8 fois plus raide contre 2, pour la même masse.
+? Pourquoi une vis serrée écrase-t-elle une pièce à 15 % ? | Il n'y a presque rien sous la tête. Mets une rondelle, et cinq parois autour du trou.
+# defauts | Les défauts | Regarder, comprendre, corriger
+lead: Chaque défaut a une signature. Change **un seul** réglage à la fois, sinon tu ne sauras jamais lequel a marché.
+but: Reconnaître les dix défauts courants.
+prep: Le tranchage.
+@table Ce que tu vois | Cause probable | Premier geste
+Ne colle pas au plateau | Buse trop haute, plateau gras | Nettoyer à l'alcool isopropylique, régler la hauteur
+Coins qui se relèvent | La pièce refroidit et se retire | Plateau plus chaud, bordure, enceinte
+Fils entre les parois | Rétraction faible, fil humide | Sécher le fil, puis rétraction
+Couches qui se séparent | Trop froid, trop de ventilation | +10 °C
+Couche décalée d'un coup | Choc, courroie, moteur trop chaud | Tendre, ralentir
+Vagues après un angle | Vibrations | Baisser l'accélération
+Paroi trouée | Manque de matière | Buse bouchée ? Étalonner l'extrudeur
+Première couche trop large | Trop écrasée | Remonter un peu, chanfrein de 0,4 mm au pied
+Dessus troué | Trop peu de couches pleines | 5 couches au-dessus
+Trous trop petits | Normal | Agrandir de 0,2 mm dans le modèle
+@end
+## Le retrait
+Un plastique se contracte en refroidissant. Sur 100 mm : 0,27 mm pour le PLA, **0,76 mm pour l'ABS**, d'après le calcul de la leçon précédente. C'est lui qui relève les coins.
+## Étalonner, dans cet ordre
+@flow Hauteur de buse::une feuille de papier | Extrudeur::100 mm demandés, combien sortis ? | Température::une tour à étages | Débit::un cube d'une seule paroi | Cotes::un cube de 20 mm
+> Ne laisse pas une imprimante seule sans détecteur de fumée. Vérifie que la protection thermique est active, surtout sur une vieille machine ou un kit.
+? Un cube de 20 mm sort à 20,3 en X et en Y, et 20,0 en Z. Que corriger ? | Trop de matière sur les côtés : le débit, pas l'échelle.
+? Les fils apparaissent soudain, sans rien changer. Suspect ? | L'humidité du fil. La bobine est restée ouverte.
+@part Projets | Trois réalisations complètes, fichiers compris.
+# projet-pince | Projet 1 : une pince de robot | Un servo, deux doigts, zéro collision
+lead: Un seul petit servomoteur ouvre deux doigts, parce que l'un entraîne l'autre par des dents.
+but: Concevoir un assemblage mobile et le vérifier avant d'imprimer.
+prep: Les assemblages ; les tolérances.
+## Le cahier des charges
+Tenir un objet de 2 à 100 mm. Un servo de 9 g. Tout s'imprime à plat, sans support.
+## Le principe
+Deux secteurs dentés identiques, entraxe $m \times z = 32$ mm. Quand le doigt droit tourne de $+\theta$, le gauche tourne de $-\theta$. Les dents suivent une **développante de cercle** : la courbe que trace le bout d'un fil qu'on déroule d'une bobine. Elle seule garde une vitesse constante, même si l'entraxe change un peu.
+@code projet1_pince.py
+@img pince.png | La pince fermée et ouverte. Le servo est représenté en gris foncé.
+## Ce que dit le calcul
+- **Aucune matière en commun**, dans les sept positions : les dents roulent sans se rentrer dedans.
+- Chaque doigt n'appuie qu'avec **0,6 N**. La pince lève environ 30 g, pas 300. Un servo plus gros, ou des doigts plus courts, change tout.
+- Les doigts s'ouvrent en éventail : un objet large glisse vers l'extérieur.
+## Imprimer et monter
+@table Fichier | Réglages
+`pince_base.stl` | 3 parois, 20 %, à plat
+`pince_doigt_gauche.stl`, `pince_doigt_droit.stl` | 4 parois, 30 %, à plat
+@end
+Axe : une vis M3 et un écrou frein, sans serrer. Colle un morceau de chambre à air sur les bouts : ça glisse beaucoup moins.
+**Mesure ton servo d'abord**, puis corrige `SERVO`. Ces pièces ont été vérifiées par le calcul, je ne les ai pas imprimées.
+## Aller plus loin
+- Remplace chaque doigt par un parallélogramme : les bouts restent parallèles.
+- Ajoute un capteur d'effort, ou lis le courant du servo.
+- Fais une version pour un objet précis de chez toi.
+? Comment doubler la force sans changer le servo ? | Raccourcir les doigts de moitié, ou ajouter un étage d'engrenage 1:2. L'ouverture diminue d'autant : l'énergie ne s'invente pas.
+# projet-trancheur | Projet 2 : ton trancheur | Du STL au G-code, en cent lignes
+lead: PrusaSlicer et Cura semblent magiques. Leur cœur tient dans un petit programme : couper, décaler, remplir, écrire.
+but: Écrire un trancheur complet et vérifier son bilan de matière.
+prep: Le maillage ; le tranchage.
+@flow Couper::chaque triangle donne un segment | Recoller::les segments forment des contours | Décaler::trois parois vers l'intérieur | Classer::plein ou quadrillage ? | Écrire::X, Y, E
+Une zone doit être **pleine** s'il manque de la matière dans l'une des trois couches du dessus ou du dessous. On le sait par une intersection de surfaces.
+@code projet2_trancheur.py
+@img couches.png | Orange : parois. Bleu : zones pleines. Gris : remplissage. À la couche 13, les ronds bleus soutiennent le fond des lamages.
+## Vérifier
+Le volume de la pièce est de 19,89 cm³. La somme des tranches donne 19,92 : **0,2 % d'écart**. Le plastique déposé fait 9,41 cm³, la moitié : le reste est de l'air entre les lignes du quadrillage.
+> **Ne lance pas ce G-code tel quel sur ta machine.** Il n'a ni ventilation, ni supports, ni purge, ni les réglages de ton modèle. Ouvre-le d'abord dans un visualiseur, puis compare avec un vrai trancheur.
+## Aller plus loin
+- Commande le ventilateur (`M106`) à partir de la troisième couche.
+- Fais commencer chaque paroi au même endroit, pour cacher la couture.
+- Génère des supports sous les surplombs : tu sais déjà les trouver.
+? Pourquoi couper au **milieu** de chaque couche, et pas en bas ? | L'erreur sur une paroi inclinée se répartit des deux côtés, et on évite de tomber pile sur une face horizontale.
+# projet-reducteur | Projet 3 : un réducteur 1:16 | Deux étages, vérifiés dent par dent
+lead: Un petit moteur tourne vite et ne force pas. Seize fois plus lent, il devient environ treize fois plus fort.
+but: Calculer, dessiner et vérifier un train d'engrenages.
+prep: Projet 1 ; la résistance.
+@sim engrenage
+Deux roues engrènent si elles ont le même **module** $m$ : la taille des dents.
+= d = m\,z \qquad a = \frac{m\,(z_1 + z_2)}{2} \qquad i = \frac{z_2}{z_1} \qquad C_s = C_e\,i\,\eta
+@code projet3_reducteur.py
+@img reducteur.png | Le réducteur ouvert. La roue double porte la grande roue du premier étage et le pignon du second.
+## Lire les résultats
+- **Conduite 1,58** : il y a toujours une dent en prise, souvent deux.
+- La dent la plus chargée subit 3 MPa environ : le PLA a de la marge pour un petit moteur de jouet.
+- Aucun chevauchement pendant tout le passage d'une dent.
+- 0,9° de jeu en sortie : gênant pour un bras précis, sans importance pour une roue.
+La formule de Lewis donne un ordre de grandeur. Elle ignore l'usure et l'échauffement, qui tuent souvent les engrenages imprimés avant la rupture.
+## Imprimer et monter
+Cinq fichiers `reducteur_*.stl`, à plat, 4 parois, 0,15 mm de couche. Axes : tiges d'acier de 2, 3 et 5 mm, ou vis. Graisse au silicone ou au lithium. La roue double porte son pignon vers le haut : pas de support.
+## Aller plus loin
+- Remplace le premier étage par une vis sans fin : 1:30 en un étage, et la sortie ne se laisse plus tourner.
+- Dessine un train épicycloïdal, plus compact.
+- Mesure le rendement réel avec deux masses et une ficelle.
+? On veut 1:20 en deux étages, avec un pignon de 12 dents au premier et 1:4. Que faut-il au second ? | Un rapport 5 : par exemple 12 et 60 dents.
+? Pourquoi un pignon de 8 dents est-il une mauvaise idée ? | Les dents de l'autre roue creusent leur pied, et la conduite baisse. Au-dessous de 17 dents, il faut un profil corrigé.
+@part Bilan | Vérifier et retenir.
+# examen | Examen corrigé | Dix questions
+lead: Réponds sur papier, puis ouvre la correction.
+but: Vérifier que tout tient.
+prep: Toute la formation.
+? 1. Un rectangle aux côtés horizontaux et verticaux, largeur et hauteur cotées. Combien de degrés de liberté ? | 2 : sa position. On fixe un coin ou le centre.
+? 2. Plaque de 50 × 30 × 4 mm en PLA plein. Masse ? | $6\,\text{cm}^3 \times 1{,}24 = 7{,}4$ g.
+? 3. Jeu nominal 0,3 mm, trois cotes à ±0,2. Est-ce toujours montable ? | Au pire : 0,3 − 0,6 = −0,3, non. En statistique : ±0,35, il reste quelques rares ratés.
+? 4. Pourquoi envoyer un STEP plutôt qu'un STL à un usineur ? | Il contient les vraies surfaces et les axes. Un STL n'a que des triangles.
+? 5. Un trou de vis M3 sort à 2,8 mm. Deux solutions ? | Dessiner à 3,3 mm, ou percer après.
+? 6. Cordon de 0,45 × 0,2 mm, 80 mm/s. Débit ? | $0{,}0814 \times 80 = 6{,}5$ mm³/s.
+? 7. On passe la hauteur d'une barre de 10 à 15 mm. Raideur ? | $1{,}5^3 = 3{,}4$ fois plus grande.
+? 8. Module 1,5, roues de 14 et 42 dents. Rapport et entraxe ? | 3 ; $1{,}5 \times 56/2 = 42$ mm.
+? 9. Le trancheur annonce « maillage non fermé ». Que faire ? | Réparer l'export d'abord : union des volumes, faces en double. L'outil de réparation automatique en dernier.
+? 10. Une patte cassée net, bien lisse, entre deux couches. Correction ? | Changer l'orientation pour que l'effort suive les couches, ajouter un congé, et monter la température.
+> 8 bonnes réponses ou plus : tu peux concevoir et imprimer les pièces de ton robot. Entre 5 et 7 : reprends les simulateurs. Moins de 5 : refais tolérances, orientation et résistance.
+# memo | Mémo | Formules et vocabulaire
+lead: À garder près de l'imprimante.
+but: Retrouver vite.
+prep: Rien.
+@table Quoi | Formule ou valeur
+Tolérance au pire, statistique | $\sum t_i$ ; $\sqrt{\sum t_i^2}$
+Erreur d'un arc en $n$ côtés | $R(1 - \cos(\pi/n))$
+Section d'un cordon | $\ell h - h^2(1 - \pi/4)$
+Débit | section × vitesse, sous 10 mm³/s
+Raideur d'une barre | $b h^3/12$
+Déformation d'un clip | $3 e \delta/(2L^2)$
+Engrenage | $d = m z$ ; $a = m(z_1+z_2)/2$
+Surplomb sans support | 45° au plus
+Paroi | Multiple de 0,45 mm ; 1,35 mm au moins si elle travaille
+@end
+@table Français | Anglais
+Esquisse | Sketch
+Congé, chanfrein | Fillet, chamfer
+Ajustement | Fit
+Jeu | Clearance, backlash (engrenage)
+Trancheur | Slicer
+Surplomb | Overhang
+Remplissage | Infill
+Paroi | Wall, perimeter
+Bordure, radeau | Brim, raft
+Décollement des coins | Warping
+Fils, cheveux | Stringing
+Développante | Involute
+@end
